@@ -3,7 +3,7 @@
 # identical). Base images are pinned by digest; Dependabot proposes updates.
 
 # 1. Build the jar and extract it into layers, in the layout `java -jar` (and so the AOT cache) can use.
-FROM maven:3.9.16-eclipse-temurin-25-alpine@sha256:781f1da87cd3d142e66e47cc149c4582a652fb7f574648206d1e956170c0dc90 AS build
+FROM maven:3.10.0-eclipse-temurin-27-alpine@sha256:54fd3b7b7032df11882c13099c99bbd39fccd65256221d5468fc3d04f6b7d949 AS build
 WORKDIR /app
 COPY pom.xml .
 RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp -q dependency:go-offline || true
@@ -13,7 +13,7 @@ RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp -q package -Dmaven.test.skip
 
 # 2. A Java runtime with only the modules this service uses (jdeps), plus the ones it reaches by reflection or
 #    service loading (DNS for MongoDB, JMX for Actuator, crypto providers, the zip file system).
-FROM eclipse-temurin:25.0.5_8-jdk-alpine-3.24@sha256:c7c3d0bdf7f2bbc5a05a6712ed334d198360105634ea9adf76fca94f381b1e3f AS jre
+FROM eclipse-temurin:27-jdk-alpine-3.24@sha256:3ce6707ba035480069ff65d12265a8806d74fe9fd761987d183dd86362def451 AS jre
 COPY --from=build /app/target/extracted /x
 RUN jdeps --ignore-missing-deps -q --multi-release 25 --print-module-deps \
       --class-path '/x/dependencies/lib/*' /x/application/app.jar > /modules \
@@ -22,7 +22,7 @@ RUN jdeps --ignore-missing-deps -q --multi-release 25 --print-module-deps \
  && /jre/bin/java -Xshare:dump
 
 # 3. Runtime: Alpine, upgraded, without its package manager. Busybox stays for the health check (wget).
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 RUN apk upgrade --no-cache \
  && adduser -S -D -H -u 10001 app \
  && rm -rf /sbin/apk /etc/apk /lib/apk /usr/share/apk /var/cache/apk
